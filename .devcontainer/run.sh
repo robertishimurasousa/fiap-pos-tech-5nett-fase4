@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+dotnet build Fiap.Fase4.slnx
+dotnet run --no-build --project src/Consumidor.Api -- --RabbitMq:SomenteTopologia=true
+
+# Encerre as três aplicações juntas ao sair ou interromper com Ctrl+C.
+pids=()
+encerrar() {
+    kill "${pids[@]}" 2>/dev/null || true
+    wait
+}
+trap encerrar EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+iniciar() {
+    dotnet run --no-build --project "src/$1" -- --urls "http://127.0.0.1:$2" &
+    pids+=("$!")
+}
+
+iniciar Consumidor.Api 5082
+iniciar Produtor.Api 5081
+iniciar Frontend 5080
+wait -n

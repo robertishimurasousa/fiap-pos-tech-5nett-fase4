@@ -2,7 +2,7 @@
 
 Atividade substitutiva da **Pós Tech em Arquitetura de Sistemas .NET com Azure**. O projeto demonstra a comunicação assíncrona entre dois microsserviços ASP.NET Core com MassTransit e RabbitMQ. Uma tela permite enviar duas notas e consultar o resultado pelo identificador recebido no envio.
 
-[Arquitetura](#arquitetura) · [Cenário e contratos](#cenário-e-contratos) · [Docker Compose](#execução-no-docker-compose) · [Kubernetes](#execução-no-kubernetes) · [APM no New Relic](#monitorar-os-serviços-net-no-new-relic) · [Imagens no Docker Hub](#imagens-no-docker-hub) · [Validação](#validação) · [Vídeo e PDF](#demonstração-em-vídeo)
+[Arquitetura](#arquitetura) · [Cenário e contratos](#cenário-e-contratos) · [Dev Container](#dev-container-no-vs-code) · [Docker Compose](#execução-no-docker-compose) · [Kubernetes](#execução-no-kubernetes) · [APM no New Relic](#monitorar-os-serviços-net-no-new-relic) · [Imagens no Docker Hub](#imagens-no-docker-hub) · [Validação](#validação) · [Vídeo e PDF](#demonstração-em-vídeo)
 
 O fluxo foi validado localmente no Docker Compose e no Kubernetes do Docker Desktop.
 
@@ -88,6 +88,35 @@ Para as notas do exemplo, o corpo de uma resposta `200` tem este formato.
   "situacao": "Aprovado"
 }
 ```
+
+## Dev Container no VS Code
+
+Com o Docker Desktop em execução, abra a raiz do repositório no VS Code e escolha **Dev Containers: Reopen in Container**. O [Dev Container](.devcontainer/devcontainer.json) usa a [imagem .NET 10](https://github.com/robertishimurasousa/dev-environments) com Node.js 24 e inicia uma instância própria do RabbitMQ. O [Compose de desenvolvimento](.devcontainer/compose.yaml) reutiliza a configuração do broker e mantém os dados separados do Compose de entrega.
+
+Na primeira abertura, o [script de inicialização](.devcontainer/initialize.sh) usa `openssl` no host para gerar uma senha no `.env` se o arquivo ainda não existir. Se já houver um `.env`, confira se `RABBITMQ_DEFAULT_PASS` está preenchida. O [script de preparação](.devcontainer/setup.sh) instala a biblioteca padrão do Python e restaura os pacotes do NuGet e as dependências dos testes do frontend.
+
+No terminal do container, inicie a aplicação na raiz do projeto.
+
+```sh
+bash .devcontainer/run.sh
+```
+
+O comando compila a solução, provisiona a fila e inicia o consumidor, o produtor e o frontend. Abra o [frontend](http://127.0.0.1:5080), o [Scalar do produtor](http://127.0.0.1:5081/scalar/v1), o [Scalar do consumidor](http://127.0.0.1:5082/scalar/v1) ou o [painel do RabbitMQ](http://127.0.0.1:15672). Se uma porta estiver ocupada, consulte a aba **Ports** do VS Code. Use **Ctrl+C** para encerrar as três aplicações.
+
+Com os serviços ativos, valide as APIs em outro terminal do container.
+
+```sh
+python3 tests/smoke-openapi.py --produtor http://127.0.0.1:5081 --consumidor http://127.0.0.1:5082
+```
+
+Para os testes de navegador, instale o WebKit uma vez por container e execute a suíte.
+
+```sh
+npm --prefix tests/frontend exec -- playwright install --with-deps webkit
+npm --prefix tests/frontend test
+```
+
+Use **Dev Containers: Rebuild Container** para buscar uma nova versão de `dev-dotnet:latest`. Os testes que controlam o Docker Compose usam o ambiente de entrega e rodam no host, conforme a seção de [validação](#validação).
 
 ## Execução no Docker Compose
 

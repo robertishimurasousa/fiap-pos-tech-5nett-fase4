@@ -1,0 +1,25 @@
+{
+  "name": "FIAP 5NETT • Fase 4 • Mensageria",
+  "initializeCommand": ["sh", ".devcontainer/initialize.sh"],
+  "dockerComposeFile": ["../compose.yaml", "compose.yaml"],
+  "service": "dev",
+  "runServices": ["rabbitmq", "dev"],
+  "shutdownAction": "stopCompose",
+  "workspaceFolder": "/workspaces/Fiap-Pos-Tech-5NETT-Fase4",
+  "postCreateCommand": ["sh", ".devcontainer/setup.sh"],
+  "waitFor": "postCreateCommand",
+  "forwardPorts": [5080, 5081, 5082, "rabbitmq:15672"],
+  "portsAttributes": {
+    "5080": { "label": "Frontend" },
+    "5081": { "label": "API produtora" },
+    "5082": { "label": "API consumidora" },
+    "15672": { "label": "RabbitMQ" }
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "dotnet.defaultSolution": "Fiap.Fase4.slnx"
+      }
+    }
+  }
+}
