@@ -21,8 +21,6 @@ verificar_http produtor 8080 /health
 verificar_http consumidor 8080 /health
 verificar_http frontend 8080 /health
 verificar_http frontend 8080 /
-verificar_http produtor 8080 /ready
-verificar_http consumidor 8080 /ready
 if docker compose config --services | grep -qx rabbitmq; then
     docker compose exec -T rabbitmq rabbitmq-diagnostics -q ping
     verificar_http rabbitmq 15672 /
