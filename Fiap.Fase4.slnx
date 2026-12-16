@@ -3,6 +3,7 @@
     <Project Path="src/Consumidor.Api/Consumidor.Api.csproj" />
     <Project Path="src/Contratos/Contratos.csproj" />
     <Project Path="src/Frontend/Frontend.csproj" />
+    <Project Path="src/Observabilidade/Observabilidade.csproj" />
     <Project Path="src/Produtor.Api/Produtor.Api.csproj" />
   </Folder>
 </Solution>

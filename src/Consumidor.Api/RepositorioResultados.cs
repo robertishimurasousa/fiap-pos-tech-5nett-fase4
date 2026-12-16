@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Observabilidade;
 using Microsoft.Data.Sqlite;
 
 namespace Consumidor.Api;
@@ -32,6 +34,9 @@ internal sealed class RepositorioResultados(IConfiguration configuracao)
     // Retorna se esta entrega gravou um novo resultado ou encontrou um ID já processado.
     internal bool Gravar(ResultadoAcademico resultado)
     {
+        using var atividade = Rastreamento.Atividades.StartActivity("INSERT resultados", ActivityKind.Client);
+        atividade?.SetTag("db.system.name", "sqlite");
+        atividade?.SetTag("db.operation.name", "INSERT");
         using var conexao = new SqliteConnection(_conexao);
         conexao.Open();
         using var comando = conexao.CreateCommand();

@@ -1,3 +1,4 @@
+using Observabilidade;
 using MassTransit;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -8,6 +9,7 @@ using Produtor.Api;
 const string tituloApi = "FIAP Fase 4 — API Produtora";
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AdicionarRastreamento("fiap-produtor", MassTransit.Logging.DiagnosticHeaders.DefaultListenerName);
 // O OpenAPI descreve a API, e o Scalar apresenta esse contrato em uma interface opcional.
 var documentacaoHabilitada = builder.Configuration.GetValue("Documentacao:Habilitada", builder.Environment.IsDevelopment());
 if (documentacaoHabilitada)

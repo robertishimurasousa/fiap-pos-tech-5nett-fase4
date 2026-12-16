@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
@@ -28,6 +29,7 @@ internal static class Solicitacoes
         }
 
         var mensagem = new SolicitacaoResultadoAcademico(Guid.NewGuid(), entrada.Nota1.Value, entrada.Nota2.Value);
+        Activity.Current?.SetTag("fiap.solicitacao.id", mensagem.SolicitacaoId.ToString());
         var logger = loggerFactory.CreateLogger(typeof(Solicitacoes));
         // O mesmo prazo limita a espera pelo endpoint do MassTransit e pelo envio ao RabbitMQ.
         using var prazo = CancellationTokenSource.CreateLinkedTokenSource(cancelamento);

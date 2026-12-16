@@ -11,5 +11,6 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <PackageReference Include="Scalar.AspNetCore" Version="3.4.2" />
     <ProjectReference Include="../Contratos/Contratos.csproj" />
+    <ProjectReference Include="../Observabilidade/Observabilidade.csproj" />
   </ItemGroup>
 </Project>

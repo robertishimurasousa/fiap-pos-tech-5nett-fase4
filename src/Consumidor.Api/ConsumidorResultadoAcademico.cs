@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Contratos;
 using MassTransit;
 
@@ -13,6 +14,7 @@ internal sealed class ConsumidorResultadoAcademico(
     {
         contexto.CancellationToken.ThrowIfCancellationRequested();
         var mensagem = contexto.Message;
+        Activity.Current?.SetTag("fiap.solicitacao.id", mensagem.SolicitacaoId.ToString());
         var resultado = ResultadoAcademico.Calcular(mensagem.SolicitacaoId, mensagem.Nota1, mensagem.Nota2);
 
         // Uma falha na gravação se propaga ao MassTransit. Uma reentrega mantém o resultado anterior.

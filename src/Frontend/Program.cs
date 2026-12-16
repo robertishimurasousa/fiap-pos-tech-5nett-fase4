@@ -1,6 +1,9 @@
+using System.Diagnostics;
+using Observabilidade;
 using Frontend;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AdicionarRastreamento("fiap-frontend");
 builder.Services.AddHealthChecks();
 // Os clientes nomeados usam o DNS interno do ambiente e mantêm as APIs atrás do frontend.
 builder.Services.AddHttpClient("produtor", cliente =>
@@ -17,6 +20,15 @@ builder.Services.AddHttpClient("consumidor", cliente =>
 });
 
 var app = builder.Build();
+
+// Permite localizar o envio no Tempo sem alterar o JSON de resposta.
+app.Use(async (contexto, proximo) =>
+{
+    if (contexto.Request.Path == "/api/solicitacoes" && Activity.Current is { Recorded: true } atividade)
+        contexto.Response.Headers["X-Trace-Id"] = atividade.TraceId.ToString();
+
+    await proximo(contexto);
+});
 
 // O middleware entrega a página inicial e os recursos estáticos da pasta wwwroot.
 app.UseFileServer(new FileServerOptions

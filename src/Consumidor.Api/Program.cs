@@ -1,3 +1,4 @@
+using Observabilidade;
 using Consumidor.Api;
 using Contratos;
 using MassTransit;
@@ -9,6 +10,7 @@ using Scalar.AspNetCore;
 const string tituloApi = "FIAP Fase 4 — API Consumidora";
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AdicionarRastreamento("fiap-consumidor", MassTransit.Logging.DiagnosticHeaders.DefaultListenerName);
 // A documentação expõe a consulta por ID no ambiente em que estiver habilitada.
 var documentacaoHabilitada = builder.Configuration.GetValue("Documentacao:Habilitada", builder.Environment.IsDevelopment());
 if (documentacaoHabilitada)

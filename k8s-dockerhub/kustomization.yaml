@@ -3,6 +3,21 @@ kind: Kustomization
 resources:
   - ../k8s
 patches:
+  # As três aplicações têm um contêiner com env. O Job de topologia não exporta traces.
+  - target:
+      kind: Deployment
+      name: frontend|produtor|consumidor
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: http://tempo.monitoring.svc.cluster.local:4317
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: OTEL_EXPORTER_OTLP_PROTOCOL
+          value: grpc
   - target:
       kind: Job
       name: topologia
