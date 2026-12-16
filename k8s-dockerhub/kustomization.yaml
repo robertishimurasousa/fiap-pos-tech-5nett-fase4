@@ -31,10 +31,10 @@ patches:
 images:
   - name: fiap-fase4-produtor
     newName: docker.io/robertsousa/fiap-pos-tech-5nett-fase4
-    newTag: produtor-1532f598b933904589c45faf95b764b346e298d9
+    newTag: produtor-3cd8c294657cc04b688819fca67c37b74684babc
   - name: fiap-fase4-consumidor
     newName: docker.io/robertsousa/fiap-pos-tech-5nett-fase4
-    newTag: consumidor-1532f598b933904589c45faf95b764b346e298d9
+    newTag: consumidor-3cd8c294657cc04b688819fca67c37b74684babc
   - name: fiap-fase4-frontend
     newName: docker.io/robertsousa/fiap-pos-tech-5nett-fase4
-    newTag: frontend-1532f598b933904589c45faf95b764b346e298d9
+    newTag: frontend-3cd8c294657cc04b688819fca67c37b74684babc
