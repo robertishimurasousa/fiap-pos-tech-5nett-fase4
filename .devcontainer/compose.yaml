@@ -1,29 +1,18 @@
-name: fiap-fase4-dev
+name: fiap
 
 services:
-  dev:
+  pos-tech-5nett-fase4:
     image: ghcr.io/robertishimurasousa/dev-dotnet:latest
     pull_policy: always
     container_name: dev-fiap-pos-tech-5nett-fase4
     user: vscode
     init: true
     command: sleep infinity
+    network_mode: bridge
     volumes:
-      - .:/workspaces/Fiap-Pos-Tech-5NETT-Fase4
+      - ../:/workspaces/Fiap-Pos-Tech-5NETT-Fase4
     environment:
       TZ: America/Sao_Paulo
       ASPNETCORE_ENVIRONMENT: Development
-      RabbitMq__Host: rabbitmq
-      RabbitMq__Port: "5672"
-      RabbitMq__VHost: "/"
-      RabbitMq__User: "${RABBITMQ_DEFAULT_USER:-fiap}"
-      RabbitMq__Pass: "${RABBITMQ_DEFAULT_PASS:?Defina RABBITMQ_DEFAULT_PASS no .env}"
       Documentacao__Habilitada: "${FASE4_DOCUMENTACAO_APIS:-true}"
       Mensageria__PrazoEnvioSegundos: "${FASE4_PRAZO_ENVIO_SEGUNDOS:-5}"
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
-  rabbitmq:
-    # O VS Code encaminha o painel. O AMQP só precisa da rede interna.
-    ports: !reset []

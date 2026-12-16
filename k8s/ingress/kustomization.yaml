@@ -5,4 +5,3 @@ resources:
   - permissoes.yaml
   - controlador.yaml
   - frontend.yaml
-  - rabbitmq.yaml

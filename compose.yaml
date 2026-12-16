@@ -1,12 +1,5 @@
 name: fiap-fase4
 
-x-rabbitmq-aplicacao: &rabbitmq-aplicacao
-  RabbitMq__Host: rabbitmq
-  RabbitMq__Port: "5672"
-  RabbitMq__VHost: "/"
-  RabbitMq__User: "${RABBITMQ_DEFAULT_USER:-fiap}"
-  RabbitMq__Pass: "${RABBITMQ_DEFAULT_PASS:?Defina RABBITMQ_DEFAULT_PASS no arquivo .env antes de iniciar o Compose}"
-
 x-build-consumidor: &build-consumidor
   context: .
   args:
@@ -19,8 +12,9 @@ services:
       args:
         PROJETO: Produtor.Api
     command: ["Produtor.Api.dll"]
+    env_file: .env.rabbitmq
     environment:
-      <<: *rabbitmq-aplicacao
+      Mensageria__Fila: processar-resultados-compose
       RabbitMq__ConnectionName: fiap-produtor
       Documentacao__Habilitada: "${FASE4_DOCUMENTACAO_APIS:-true}"
       Mensageria__PrazoEnvioSegundos: "${FASE4_PRAZO_ENVIO_SEGUNDOS:-5}"
@@ -30,8 +24,9 @@ services:
   consumidor:
     build: *build-consumidor
     command: ["Consumidor.Api.dll"]
+    env_file: .env.rabbitmq
     environment:
-      <<: *rabbitmq-aplicacao
+      Mensageria__Fila: processar-resultados-compose
       RabbitMq__ConnectionName: fiap-consumidor
       Documentacao__Habilitada: "${FASE4_DOCUMENTACAO_APIS:-true}"
       Resultados__Banco: /dados/resultados.sqlite3
@@ -46,12 +41,10 @@ services:
   topologia:
     build: *build-consumidor
     command: ["Consumidor.Api.dll", "--RabbitMq:SomenteTopologia=true"]
+    env_file: .env.rabbitmq
     environment:
-      <<: *rabbitmq-aplicacao
+      Mensageria__Fila: processar-resultados-compose
       RabbitMq__ConnectionName: fiap-topologia
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
 
   frontend:
     build:
@@ -65,23 +58,5 @@ services:
     ports:
       - "127.0.0.1:${FASE4_FRONTEND_PORTA:-5080}:8080"
 
-  rabbitmq:
-    image: rabbitmq:4.4-management
-    hostname: rabbitmq
-    environment:
-      RABBITMQ_DEFAULT_USER: "${RABBITMQ_DEFAULT_USER:-fiap}"
-      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_DEFAULT_PASS:?Defina RABBITMQ_DEFAULT_PASS no arquivo .env antes de iniciar o Compose}"
-    ports:
-      - "127.0.0.1:${FASE4_RABBITMQ_AMQP_PORTA:-5672}:5672"
-      - "127.0.0.1:${FASE4_RABBITMQ_PAINEL_PORTA:-15672}:15672"
-    volumes:
-      - dados-rabbitmq:/var/lib/rabbitmq
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-
 volumes:
-  dados-rabbitmq:
   dados-resultados:

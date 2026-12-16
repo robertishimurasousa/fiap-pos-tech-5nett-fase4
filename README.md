@@ -14,7 +14,7 @@ O fluxo foi validado localmente no Docker Compose e no Kubernetes do Docker Desk
 | --- | --- |
 | [`src/Frontend/`](src/Frontend/) | Entrega a página e encaminha as chamadas HTTP do navegador às APIs. |
 | [`src/Produtor.Api/`](src/Produtor.Api/) | Valida as notas, gera o ID e envia a mensagem à fila pelo MassTransit. |
-| RabbitMQ | Mantém a fila durável `processar-resultados` e entrega as mensagens quando o consumidor está disponível. |
+| RabbitMQ | Mantém a fila durável de cada ambiente e entrega as mensagens quando o consumidor está disponível. |
 | [`src/Consumidor.Api/`](src/Consumidor.Api/) | Consome a mensagem, calcula o resultado, persiste em SQLite e expõe a consulta pelo ID. |
 | [`src/Contratos/`](src/Contratos/) | Define a mensagem compartilhada pelas duas APIs. |
 | [`compose.yaml`](compose.yaml) e [`k8s/`](k8s/) | Descrevem os ambientes locais. O serviço ou Job `topologia` provisiona a fila. |
@@ -89,11 +89,29 @@ Para as notas do exemplo, o corpo de uma resposta `200` tem este formato.
 }
 ```
 
+## RabbitMQ compartilhado
+
+O Kubernetes, o Dev Container e o Compose usam o vhost `fiap-fase4` no RabbitMQ do namespace `rabbitmq`. Cada ambiente tem uma fila durável própria porque os resultados ficam em bancos SQLite diferentes.
+
+| Ambiente | AMQP | Fila |
+| --- | --- | --- |
+| Kubernetes | `rabbitmq.rabbitmq.svc.cluster.local:5672` | `processar-resultados` |
+| Dev Container | `host.docker.internal:5672` | `processar-resultados-dev` |
+| Docker Compose | `host.docker.internal:5672` | `processar-resultados-compose` |
+
+No host, com o contexto `docker-desktop`, o pod `rabbitmq-server-0` pronto e acesso via `kubectl exec`, execute uma vez na raiz do projeto. São necessários Bash, Python 3 e OpenSSL.
+
+```sh
+bash scripts/preparar-rabbitmq.sh
+```
+
+O script cria o namespace da aplicação, o Secret `rabbitmq-credenciais`, o vhost e o usuário `fiap-fase4` com permissões nesse vhost. As execuções seguintes reutilizam o Secret e regeneram o arquivo local `.env.rabbitmq` com permissão 600. Mantenha esse arquivo fora do Git e evite imprimir a configuração expandida do Compose.
+
+Para os contêineres Docker, mantenha o Local Proxy ativo com o encaminhamento TCP da porta 5672 para o NodePort 30672. Para executar sem cluster, siga a [opção com broker local](#compose-com-broker-local).
+
 ## Dev Container no VS Code
 
-Com o Docker Desktop em execução, abra a raiz do repositório no VS Code e escolha **Dev Containers: Reopen in Container**. O [Dev Container](.devcontainer/devcontainer.json) usa a [imagem .NET 10](https://github.com/robertishimurasousa/dev-environments) com Node.js 24 e inicia uma instância própria do RabbitMQ. O [Compose de desenvolvimento](.devcontainer/compose.yaml) reutiliza a configuração do broker e mantém os dados separados do Compose de entrega.
-
-Na primeira abertura, o [script de inicialização](.devcontainer/initialize.sh) usa `openssl` no host para gerar uma senha no `.env` se o arquivo ainda não existir. Se já houver um `.env`, confira se `RABBITMQ_DEFAULT_PASS` está preenchida. O [script de preparação](.devcontainer/setup.sh) instala a biblioteca padrão do Python e restaura os pacotes do NuGet e as dependências dos testes do frontend.
+Depois de preparar o RabbitMQ no host, abra a raiz do repositório no VS Code e escolha **Dev Containers: Reopen in Container**. Use **Rebuild Container** se já usava a configuração anterior. O [Dev Container](.devcontainer/devcontainer.json) usa a imagem .NET 10 com Node.js 24. O [Compose de desenvolvimento](.devcontainer/compose.yaml) agrupa `dev-fiap-pos-tech-5nett-fase4` em `fiap` no Docker Desktop. Fechar o VS Code mantém o contêiner ativo. Para parar apenas esta fase, execute `docker stop dev-fiap-pos-tech-5nett-fase4` no host. O [script de preparação](.devcontainer/setup.sh) restaura as dependências. O script de execução carrega `.env.rabbitmq` a cada início.
 
 No terminal do container, inicie a aplicação na raiz do projeto.
 
@@ -101,7 +119,7 @@ No terminal do container, inicie a aplicação na raiz do projeto.
 bash .devcontainer/run.sh
 ```
 
-O comando compila a solução, provisiona a fila e inicia o consumidor, o produtor e o frontend. Abra o [frontend](http://127.0.0.1:5080), o [Scalar do produtor](http://127.0.0.1:5081/scalar/v1), o [Scalar do consumidor](http://127.0.0.1:5082/scalar/v1) ou o [painel do RabbitMQ](http://127.0.0.1:15672). Se uma porta estiver ocupada, consulte a aba **Ports** do VS Code. Use **Ctrl+C** para encerrar as três aplicações.
+O comando compila a solução, provisiona a fila e inicia o consumidor, o produtor e o frontend. Abra o [frontend](http://127.0.0.1:5080), o [Scalar do produtor](http://127.0.0.1:5081/scalar/v1), o [Scalar do consumidor](http://127.0.0.1:5082/scalar/v1) ou o [painel do RabbitMQ](https://rabbitmq.local.br). Se uma porta estiver ocupada, consulte a aba **Ports** do VS Code. Use **Ctrl+C** para encerrar as três aplicações.
 
 Com os serviços ativos, valide as APIs em outro terminal do container.
 
@@ -120,18 +138,9 @@ Use **Dev Containers: Rebuild Container** para buscar uma nova versão de `dev-d
 
 ## Execução no Docker Compose
 
-### Pré-requisitos
-
-- Docker Desktop com Docker Compose.
-- `openssl` para gerar a credencial local.
-- SDK .NET 10, conforme [`global.json`](global.json), para compilar fora dos contêineres.
-
-Na raiz do repositório, crie um `.env` local caso ainda não exista. O [`.env.example`](.env.example) documenta os nomes das variáveis.
+Com o Docker Desktop e o [RabbitMQ compartilhado](#rabbitmq-compartilhado) preparados, execute na raiz do repositório. Se o VS Code já encaminha as portas 5080 a 5082, use outras portas, por exemplo `export FASE4_FRONTEND_PORTA=15080 FASE4_PRODUTOR_PORTA=15081 FASE4_CONSUMIDOR_PORTA=15082`.
 
 ```sh
-if [ ! -f .env ]; then
-  (umask 077; printf 'RABBITMQ_DEFAULT_USER=fiap\nRABBITMQ_DEFAULT_PASS=%s\n' "$(openssl rand -hex 24)" > .env)
-fi
 docker compose config --quiet
 docker compose up -d --build --wait
 docker compose ps
@@ -142,14 +151,23 @@ docker compose ps
 | Frontend | <http://127.0.0.1:5080> | `FASE4_FRONTEND_PORTA` |
 | API produtora | <http://127.0.0.1:5081/health> | `FASE4_PRODUTOR_PORTA` |
 | API consumidora | <http://127.0.0.1:5082/health> | `FASE4_CONSUMIDOR_PORTA` |
-| Painel RabbitMQ | <http://127.0.0.1:15672> | `FASE4_RABBITMQ_PAINEL_PORTA` |
-| RabbitMQ (AMQP) | `127.0.0.1:5672` | `FASE4_RABBITMQ_AMQP_PORTA` |
 
-As portas do Compose são publicadas em loopback. Para mudar uma delas, defina a variável correspondente no `.env`. Use as credenciais desse arquivo para entrar no painel. O produtor espera até 5 segundos pela confirmação do RabbitMQ. Você pode ajustar o prazo entre 1 e 30 segundos com `FASE4_PRAZO_ENVIO_SEGUNDOS`.
+O Compose publica as portas em loopback. Para alterar uma porta, defina a variável correspondente no `.env`. O produtor espera até 5 segundos pela confirmação do RabbitMQ. Ajuste o prazo entre 1 e 30 segundos com `FASE4_PRAZO_ENVIO_SEGUNDOS`.
 
-O endpoint `/health` informa se o processo HTTP responde. Nas APIs, `/ready` também verifica o transporte de mensagens. Use o painel do RabbitMQ para conferir as conexões `fiap-produtor` e `fiap-consumidor`. Os volumes `dados-rabbitmq` e `dados-resultados` guardam os dados do broker e o banco SQLite.
+O endpoint `/health` verifica o processo HTTP. Nas APIs, `/ready` também verifica o transporte. O volume `dados-resultados` guarda o SQLite. Use `docker compose stop` para parar ou `docker compose down` para remover os contêineres e a rede preservando os volumes.
 
-Para parar os contêineres preservando os volumes, use `docker compose stop`. Para remover os contêineres e a rede do projeto, use `docker compose down`.
+### Compose com broker local
+
+Para avaliação sem Kubernetes e para os testes de falha, abra outro terminal e execute os comandos abaixo. O [arquivo adicional](compose.local.yaml) inicia um RabbitMQ isolado, usa a fila `processar-resultados` no vhost `/` e guarda os dados em `dados-rabbitmq`. O script cria o `.env` somente se ele não existir. Confira as variáveis em [`.env.example`](.env.example).
+
+```sh
+sh scripts/preparar-compose-local.sh
+export COMPOSE_FILE=compose.yaml:compose.local.yaml
+export COMPOSE_PROJECT_NAME=fiap-fase4-local
+docker compose up -d --build --wait
+```
+
+Use as credenciais do `.env` no [painel local](http://127.0.0.1:15672). A porta AMQP local é 15673. Ajuste `FASE4_RABBITMQ_PAINEL_PORTA` e `FASE4_RABBITMQ_AMQP_PORTA` se necessário. Execute `docker compose down` no mesmo terminal para encerrar.
 
 ### Compilar com o SDK
 
@@ -168,7 +186,7 @@ kubectl --context docker-desktop get nodes
 kubectl --context docker-desktop get storageclass
 ```
 
-O [Kustomize](k8s/kustomization.yaml) aplica os recursos no namespace `fiap-fase4`. Há um Deployment por aplicação, um StatefulSet para o RabbitMQ e um Job para criar a fila. O RabbitMQ e o consumidor têm PVCs próprios. As duas APIs e o RabbitMQ usam Services headless para descobrir os pods por DNS. O consumidor opera com uma réplica e usa SQLite no volume `dados-resultados`.
+O [Kustomize](k8s/kustomization.yaml) aplica um Deployment por aplicação e um Job para declarar a fila no [RabbitMQ compartilhado](#rabbitmq-compartilhado). O consumidor opera com uma réplica e usa SQLite no PVC `dados-resultados`.
 
 ### Construir e implantar
 
@@ -178,21 +196,8 @@ Execute da raiz do repositório.
 docker --context desktop-linux build --build-arg PROJETO=Produtor.Api -t fiap-fase4-produtor:k8s .
 docker --context desktop-linux build --build-arg PROJETO=Consumidor.Api -t fiap-fase4-consumidor:k8s .
 docker --context desktop-linux build --build-arg PROJETO=Frontend -t fiap-fase4-frontend:k8s .
-kubectl --context docker-desktop apply -f k8s/namespace.yaml
-```
+bash scripts/preparar-rabbitmq.sh
 
-No primeiro uso, crie o Secret `rabbitmq-credenciais` no namespace. As subidas seguintes usam a credencial já cadastrada. O Kubernetes lê `RabbitMq__User` e `RabbitMq__Pass` do Secret. O manifesto do broker entrega esses valores ao contêiner como `RABBITMQ_DEFAULT_USER` e `RABBITMQ_DEFAULT_PASS`.
-
-```sh
-(
-  set -e
-  credenciais=$(kubectl --context docker-desktop -n fiap-fase4 get secret rabbitmq-credenciais --ignore-not-found -o name)
-  if [ -z "$credenciais" ]; then
-    senha=$(openssl rand -hex 24)
-    printf 'RabbitMq__User=fiap\nRabbitMq__Pass=%s\n' "$senha" |
-      kubectl --context docker-desktop -n fiap-fase4 create secret generic rabbitmq-credenciais --from-env-file=/dev/stdin
-  fi
-)
 kubectl --context docker-desktop apply --dry-run=server -k k8s
 kubectl --context docker-desktop apply -k k8s
 kubectl --context docker-desktop -n fiap-fase4 wait --for=condition=complete job/topologia --timeout=300s
@@ -206,7 +211,7 @@ Para reconstruir uma imagem, use a nova tag no comando de build e em `k8s/kustom
 
 O [overlay `k8s-dockerhub`](k8s-dockerhub/kustomization.yaml) usa as três tags de uma mesma revisão publicada pela Action. O Job `topologia` usa a imagem do consumidor. A Action atualiza as três tags juntas na `main` depois de publicar todas as imagens no Docker Hub.
 
-Na primeira implantação, execute `kubectl --context docker-desktop apply -f k8s/namespace.yaml` e crie o Secret `rabbitmq-credenciais` conforme a seção anterior. Use o Secret existente nas implantações seguintes.
+Na primeira implantação, execute `bash scripts/preparar-rabbitmq.sh`. Use o Secret existente nas implantações seguintes.
 
 Na aplicação manual, recrie o Job ao trocar as imagens locais pelas do Docker Hub ou ao atualizar a imagem do consumidor. Execute `kubectl --context docker-desktop -n fiap-fase4 delete job topologia --ignore-not-found` antes de aplicar o overlay.
 
@@ -216,7 +221,7 @@ kubectl --context docker-desktop -n fiap-fase4 wait --for=condition=complete job
 kubectl --context docker-desktop -n fiap-fase4 rollout status deployment --timeout=120s
 ```
 
-Com o Ingress já configurado, abra [o frontend](https://fiap-5nett-fase4.local.br) e envie duas notas para testar a consulta do resultado. Para preparar o acesso pela primeira vez, siga a seção [Acessar o frontend por Ingress](#acessar-o-frontend-por-ingress).
+Na implantação manual, use o encaminhamento abaixo. Para acesso por domínio, configure a [aplicação do Argo CD](#atualizar-o-kubernetes-pelo-argo-cd) e o [Local Proxy](#acessar-o-frontend-por-https).
 
 ### Acessar a tela e o painel
 
@@ -227,7 +232,7 @@ kubectl --context docker-desktop -n fiap-fase4 port-forward svc/frontend 5084:80
 ```
 
 ```sh
-kubectl --context docker-desktop -n fiap-fase4 port-forward svc/rabbitmq 15674:15672
+kubectl --context docker-desktop -n rabbitmq port-forward svc/rabbitmq 15674:15672
 ```
 
 | Endereço local | Destino |
@@ -235,57 +240,28 @@ kubectl --context docker-desktop -n fiap-fase4 port-forward svc/rabbitmq 15674:1
 | <http://127.0.0.1:5084> | Porta `8080` do pod do frontend |
 | <http://127.0.0.1:15674> | Porta `15672` do painel RabbitMQ |
 
-Entre no painel com o usuário `fiap` quando usar o Secret criado no exemplo. No macOS, este comando copia a senha do Secret para colar no formulário. Faça o login antes de iniciar uma gravação.
-
-```sh
-kubectl --context docker-desktop -n fiap-fase4 get secret rabbitmq-credenciais \
-  -o jsonpath='{.data.RabbitMq__Pass}' | base64 -d | pbcopy
-```
-
-Se um endereço parar de responder, confira se o pod está pronto e abra novamente o `port-forward`. Se o painel mostrar `Not_Authorized`, confirme a porta e use a credencial do ambiente correspondente. A porta `15674` usa o Secret do Kubernetes e a `15672` usa o `.env` do Compose.
+Use uma conta de gerenciamento do RabbitMQ compartilhado. O usuário da aplicação tem acesso AMQP ao vhost e não recebe acesso ao painel. Se o encaminhamento cair, confirme que o pod está pronto e reinicie o `port-forward`.
 
 Para acompanhar os workloads no Rider ou no VS Code, selecione o contexto `docker-desktop` e o namespace `fiap-fase4`.
 
-### Acessar o frontend por Ingress
+### Acessar o frontend por HTTPS
 
-Com os serviços da aplicação prontos, acesse o frontend em <https://fiap-5nett-fase4.local.br>. O Local Proxy termina o TLS com o certificado `*.local.br` do mkcert, e o Ingress `frontend-local` encaminha as requisições para o Service `frontend`.
+Abra <https://fiap-fase-4.local.br>. A aplicação do Argo CD configura o Service `frontend` com NodePort `30084`. O [Local Proxy](https://github.com/robertishimurasousa/local-proxy) termina o TLS com o certificado `*.local.br` e encaminha as requisições pela rede Docker `kind` para `desktop-control-plane:30084`. As APIs continuam internas ao cluster.
 
-Execute a partir da raiz do repositório, com o Docker Desktop em modo Kind, o nó `desktop-worker` disponível e o Local Proxy ativo com DNS `*.local.br` para `127.0.0.1`.
+No Mac, associe `fiap-fase-4.local.br` a `127.0.0.1` em `/etc/hosts`. Ative as rotas Kubernetes do Local Proxy e confira a publicação.
 
 ```sh
-kubectl --context docker-desktop apply -k k8s/ingress
-kubectl --context docker-desktop -n fiap-fase4 rollout status deployment/ingress-local --timeout=120s
-docker --context desktop-linux compose \
-  -f k8s/ingress/acesso-local.yaml -f k8s/ingress/acesso-https.yaml up -d --wait
-curl -fsS https://fiap-5nett-fase4.local.br/health
+kubectl --context docker-desktop -n fiap-fase4 get svc frontend
+curl -fsS -D - https://fiap-fase-4.local.br/health
 ```
-
-O contêiner de acesso recebe as requisições do Local Proxy pela rede `local-proxy` e as encaminha pela rede `kind` à porta `18086` do nó. O Kubernetes reconhece os hosts `fiap-5nett-fase4.local.br` e `localhost`. Para usar apenas <http://localhost:5086>, inicie o Compose com `-f k8s/ingress/acesso-local.yaml`.
 
 ### Acessar o painel do RabbitMQ por HTTPS
 
-O mesmo controlador de Ingress local disponibiliza o [painel do RabbitMQ](https://rabbitmq-fiap-fase4.local.br). Os comandos da seção anterior configuram os dois endereços HTTPS. O host do painel usa o certificado local `*.local.br` e encaminha as requisições à porta de gerenciamento `15672` do Service `rabbitmq`. Os serviços .NET continuam usando a porta AMQP `5672` dentro do cluster.
-
-Entre com as credenciais do Secret `rabbitmq-credenciais` no namespace `fiap-fase4`, conforme [Acessar a tela e o painel](#acessar-a-tela-e-o-painel). O encaminhamento na porta `15674` também pode ser usado quando o Local Proxy estiver desligado.
+O Local Proxy publica o [painel do cluster](https://rabbitmq.local.br) diretamente pelo NodePort 31672. Selecione o vhost `fiap-fase4`. Sem o proxy, use o [encaminhamento na porta 15674](#acessar-a-tela-e-o-painel).
 
 ### Acessar o Argo CD local por HTTPS
 
-Com o Argo CD instalado no namespace `argocd`, o [Ingress local do Argo CD](k8s/argocd/ingress.yaml) publica o painel em <https://argocd.local.br>. O gateway Traefik do Local Proxy na porta `443` oferece o TLS com o certificado `*.local.br` do mkcert. O contêiner de encaminhamento na rede `local-proxy` repassa as requisições ao Ingress do Kubernetes pela rede `kind`. Dentro dessa rede, o Argo CD atende por HTTP.
-
-Com o Local Proxy ativo e o DNS `*.local.br` resolvendo para `127.0.0.1`, execute da raiz do repositório.
-
-```sh
-kubectl --context docker-desktop apply -k k8s/argocd
-kubectl --context docker-desktop -n argocd patch configmap argocd-cm \
-  --type=merge -p '{"data":{"url":"https://argocd.local.br"}}'
-kubectl --context docker-desktop -n argocd patch configmap argocd-cmd-params-cm \
-  --type=merge -p '{"data":{"server.insecure":"true"}}'
-kubectl --context docker-desktop -n argocd rollout restart deployment/argocd-server
-kubectl --context docker-desktop -n argocd rollout status deployment/argocd-server --timeout=120s
-kubectl --context docker-desktop -n argocd rollout status deployment/argocd-ingress-local --timeout=120s
-docker --context desktop-linux compose -f k8s/argocd/acesso-local.yaml up -d --wait
-curl -fsS https://argocd.local.br/api/version
-```
+O [painel do Argo CD](https://argocd.local.br/applications/argocd/fiap-fase4) usa a rota do Local Proxy para o Ingress em `desktop-control-plane:18087`. Com o Argo CD instalado e a rota ativa, confira a conexão com `curl -fsS https://argocd.local.br/api/version`.
 
 ### Atualizar o Kubernetes pelo Argo CD
 
@@ -293,11 +269,14 @@ O [manifesto da aplicação `fiap-fase4`](k8s/argocd/fiap-fase4-application.yaml
 
 ```sh
 kubectl --context docker-desktop apply -f k8s/argocd/fiap-fase4-application.yaml
+kubectl --context docker-desktop -n argocd get application fiap-fase4
 ```
+
+O manifesto aplica patches do Kustomize para expor o frontend e usar o RabbitMQ compartilhado, inclusive nas revisões que ainda declaram um broker próprio. Ao alterar o manifesto da aplicação, reaplique-o com o comando acima. A sincronização automática acompanha o conteúdo de `k8s-dockerhub` e sua base.
 
 Com o Auto Sync ativado, um novo commit com as três tags aciona a sincronização. A opção `ApplyOutOfSyncOnly` limita a aplicação aos recursos que mudaram. Quando muda a imagem do consumidor, o Argo CD recria o Job `topologia` para aplicar o novo template. O Job é o único recurso marcado para recriação forçada.
 
-O commit automático da Action usa o `GITHUB_TOKEN` com acesso de escrita apenas no job de promoção. A branch `main` precisa permitir esse push. O uso desse token evita que o commit de promoção dispare outra publicação. Confira no painel do Argo CD se a aplicação chega a **Synced** e **Healthy** e valide o resultado no [frontend](https://fiap-5nett-fase4.local.br).
+O commit automático da Action usa o `GITHUB_TOKEN` com acesso de escrita apenas no job de promoção. A branch `main` precisa permitir esse push. O uso desse token evita que o commit de promoção dispare outra publicação. Confira no painel do Argo CD se a aplicação chega a **Synced** e **Healthy** e valide o resultado no [frontend](https://fiap-fase-4.local.br).
 
 ### Monitorar os serviços .NET no New Relic
 
@@ -380,7 +359,7 @@ As imagens usam `dotnet` como ponto de entrada. O Compose e os manifestos do Kub
 
 ### Roteiro de ponta a ponta
 
-Use uma fila `processar-resultados` vazia e abra a tela e o painel do mesmo ambiente. No painel, a aba **Queues and Streams** mostra quantas mensagens estão disponíveis em **Ready** e quantas aguardam confirmação em **Unacked**.
+Use a [fila do ambiente](#rabbitmq-compartilhado) vazia e abra a tela e o painel do mesmo ambiente. No painel, a aba **Queues and Streams** mostra quantas mensagens estão disponíveis em **Ready** e quantas aguardam confirmação em **Unacked**.
 
 1. Pause o consumidor. No Compose, execute `docker compose stop consumidor`. No Kubernetes, reduza o Deployment a zero e confirme que o pod saiu.
 
@@ -390,7 +369,7 @@ Use uma fila `processar-resultados` vazia e abra a tela e o painel do mesmo ambi
    ```
 
 2. Envie as notas **6** e **8** pelo frontend. Na aba de rede do navegador, confira o `202` de `POST /api/solicitacoes`. Guarde o ID da tela e confirme **Consulta indisponível**.
-3. No RabbitMQ, confira **`Ready = 1`** em `processar-resultados`.
+3. No RabbitMQ, confira **`Ready = 1`** na fila do ambiente.
 4. Religue o consumidor. No Compose, execute `docker compose start consumidor`. No Kubernetes, volte a uma réplica e aguarde o rollout.
 
    ```sh
@@ -408,7 +387,7 @@ Use uma fila `processar-resultados` vazia e abra a tela e o painel do mesmo ambi
 
 ### Verificações automatizadas
 
-Com o Compose em execução, o smoke checa as sondas HTTP, a página inicial, o RabbitMQ e seu painel. O teste de mensageria verifica a prontidão, as conexões e a fila durável.
+Com o Compose em execução, valide as sondas HTTP e a página inicial. No cluster, o teste envia uma solicitação e confere o resultado persistido. No Compose com broker local, ele verifica as conexões e a fila pelo painel.
 
 ```sh
 sh tests/smoke-compose.sh
@@ -420,6 +399,7 @@ Use um projeto Compose isolado para os testes que param serviços, reenfileiram 
 ```sh
 (
   set -e
+  export COMPOSE_FILE=compose.yaml:compose.local.yaml
   export COMPOSE_PROJECT_NAME="fiap-fase4-teste-$$"
   export FASE4_FRONTEND_PORTA=15080 FASE4_PRODUTOR_PORTA=15081 FASE4_CONSUMIDOR_PORTA=15082
   export FASE4_RABBITMQ_AMQP_PORTA=15673 FASE4_RABBITMQ_PAINEL_PORTA=15675
@@ -435,7 +415,7 @@ Use um projeto Compose isolado para os testes que param serviços, reenfileiram 
 
 O teste do consumidor verifica a consulta, os limites das notas, a precisão decimal, as reentregas e a persistência ao recriar o contêiner. O teste do produtor confere os aceites, as respostas a entradas inválidas e a correlação entre os IDs devolvidos pela API e os dados na fila.
 
-Para simular uma queda do RabbitMQ em um Compose de teste, use os modos de indisponibilidade.
+Para simular uma queda, use o terminal do [Compose com broker local](#compose-com-broker-local) com os serviços em execução.
 
 ```sh
 docker compose stop rabbitmq
@@ -453,7 +433,7 @@ npm --prefix tests/frontend exec -- playwright install webkit
 FASE4_FRONTEND_URL="http://$(docker compose port frontend 8080)" npm --prefix tests/frontend test
 ```
 
-Para testar o frontend pelo Ingress HTTPS, use `FASE4_FRONTEND_URL=https://fiap-5nett-fase4.local.br`. Com a porta local do Ingress, use `FASE4_FRONTEND_URL=http://localhost:5086`. No port-forward, defina `FASE4_FRONTEND_URL=http://127.0.0.1:5084` enquanto o encaminhamento estiver aberto. Aguarde o consumidor estar pronto antes de testar.
+Para testar o frontend pelo Local Proxy, use `FASE4_FRONTEND_URL=https://fiap-fase-4.local.br`. No port-forward, defina `FASE4_FRONTEND_URL=http://127.0.0.1:5084` enquanto o encaminhamento estiver aberto. Aguarde o consumidor estar pronto antes de testar.
 
 ## Demonstração em vídeo
 

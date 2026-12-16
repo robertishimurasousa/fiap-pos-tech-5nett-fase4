@@ -6,9 +6,55 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/robertishimurasousa/Fiap-Pos-Tech-5NETT-Fase4.git
+    repoURL: https://github.com/robertishimurasousa/fiap-pos-tech-5nett-fase4.git
     targetRevision: main
     path: k8s-dockerhub
+    kustomize:
+      patches:
+        # O Local Proxy acessa apenas o frontend via rede kind do Docker Desktop.
+        - target:
+            kind: Service
+            name: frontend
+          patch: |-
+            apiVersion: v1
+            kind: Service
+            metadata:
+              name: frontend
+            spec:
+              type: NodePort
+              ports:
+                - port: 8080
+                  nodePort: 30084
+        # Compatibilidade com revisões anteriores à migração do RabbitMQ.
+        - target:
+            kind: StatefulSet
+            name: rabbitmq
+          patch: |-
+            apiVersion: apps/v1
+            kind: StatefulSet
+            metadata:
+              name: rabbitmq
+            $patch: delete
+        - target:
+            kind: Service
+            name: rabbitmq
+          patch: |-
+            apiVersion: v1
+            kind: Service
+            metadata:
+              name: rabbitmq
+            $patch: delete
+        - target:
+            kind: ConfigMap
+            name: rabbitmq-conexao
+          patch: |-
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: rabbitmq-conexao
+            data:
+              RabbitMq__Host: rabbitmq.rabbitmq.svc.cluster.local
+              RabbitMq__VHost: fiap-fase4
   destination:
     server: https://kubernetes.default.svc
     namespace: fiap-fase4

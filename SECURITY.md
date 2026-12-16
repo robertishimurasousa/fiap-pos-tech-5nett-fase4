@@ -14,7 +14,7 @@ Inclua o componente e o commit afetados, as versões relevantes, o comportamento
 
 ## Operação local
 
-- No Compose, guarde as credenciais no `.env`. No Kubernetes, crie o Secret no namespace do projeto e consulte-o apenas quando precisar autenticar.
+- No Docker, guarde a credencial do cluster no `.env.rabbitmq` e a do broker isolado no `.env`. No Kubernetes, crie o Secret no namespace do projeto e consulte-o apenas quando precisar autenticar.
 - Mantenha o painel administrativo do RabbitMQ em acesso local. Faça o login antes de iniciar capturas ou gravações.
 - Os endpoints de envio e consulta do exercício funcionam sem autenticação de usuário. Preserve o acesso local e use notas fictícias.
 - Se uma credencial vazar, substitua-a no serviço que a aceita e atualize a configuração que a fornece às aplicações.

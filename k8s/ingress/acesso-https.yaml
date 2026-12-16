@@ -10,11 +10,6 @@ services:
       traefik.http.routers.fiap-fase4-frontend.tls: "true"
       traefik.http.routers.fiap-fase4-frontend.service: fiap-fase4-frontend
       traefik.http.services.fiap-fase4-frontend.loadbalancer.server.port: "8080"
-      traefik.http.routers.fiap-fase4-rabbitmq.rule: "Host(`rabbitmq-fiap-fase4.local.br`)"
-      traefik.http.routers.fiap-fase4-rabbitmq.entrypoints: websecure
-      traefik.http.routers.fiap-fase4-rabbitmq.tls: "true"
-      traefik.http.routers.fiap-fase4-rabbitmq.service: fiap-fase4-rabbitmq
-      traefik.http.services.fiap-fase4-rabbitmq.loadbalancer.server.port: "8080"
 
 networks:
   local-proxy:

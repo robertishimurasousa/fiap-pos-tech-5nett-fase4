@@ -16,7 +16,8 @@ public sealed record SolicitacaoResultadoAcademico(
     [property: JsonConverter(typeof(NotaJsonConverter))] decimal Nota2)
 {
     /// <summary>Nome usado pelo produtor no envio e pelo consumidor no endpoint de recepção.</summary>
-    public const string Fila = "processar-resultados";
+    public static string Fila { get; } =
+        Environment.GetEnvironmentVariable("Mensageria__Fila") ?? "processar-resultados";
 }
 
 // O contrato exige números JSON. O conversor padrão do MassTransit escreve decimais como texto.

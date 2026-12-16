@@ -2,6 +2,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if [[ ! -f .env.rabbitmq ]]; then
+    echo "Execute bash scripts/preparar-rabbitmq.sh no host antes de iniciar." >&2
+    exit 1
+fi
+while IFS= read -r variavel; do
+    export "$variavel"
+done < .env.rabbitmq
+
+export Mensageria__Fila=processar-resultados-dev
+
 dotnet build Fiap.Fase4.slnx
 dotnet run --no-build --project src/Consumidor.Api -- --RabbitMq:SomenteTopologia=true
 

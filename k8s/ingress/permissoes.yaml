@@ -19,7 +19,7 @@ rules:
     verbs: [get, list, watch]
   - apiGroups: [networking.k8s.io]
     resources: [ingresses/status]
-    resourceNames: [frontend-local, rabbitmq-local]
+    resourceNames: [frontend-local]
     verbs: [update]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

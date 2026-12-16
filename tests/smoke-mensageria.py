@@ -261,6 +261,9 @@ def main():
     modo.add_argument("--produtor", action="store_true")
     modo.add_argument("--consumidor", action="store_true")
     argumentos = parser.parse_args()
+    local = "rabbitmq" in compose("config", "--services").splitlines()
+    if not local and (argumentos.produtor or argumentos.consumidor or argumentos.broker_indisponivel):
+        parser.error("Esses modos exigem COMPOSE_FILE=compose.yaml:compose.local.yaml.")
     if argumentos.produtor:
         testar_produtor(argumentos.broker_indisponivel)
         return
@@ -277,6 +280,15 @@ def main():
 
     if argumentos.broker_indisponivel:
         print("Produtor e consumidor retornaram HTTP 200 em /health e 503 em /ready.")
+        return
+
+    if not local:
+        produtor = compose("port", "produtor", "8080")
+        consumidor = compose("port", "consumidor", "8080")
+        status, resposta = requisitar_json(f"http://{produtor}/solicitacoes", {"nota1": 6, "nota2": 8})
+        confirmar_status("Envio ao cluster", status, 202)
+        aguardar_resultado(consumidor, resposta["solicitacaoId"], 7, "Aprovado")
+        print("Envio ao RabbitMQ compartilhado e consulta do resultado verificados.")
         return
 
     verificar_topologia()

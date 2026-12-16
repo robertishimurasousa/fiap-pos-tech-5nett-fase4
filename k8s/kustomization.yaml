@@ -3,7 +3,6 @@ kind: Kustomization
 namespace: fiap-fase4
 resources:
   - namespace.yaml
-  - rabbitmq.yaml
   - topologia.yaml
   - produtor.yaml
   - consumidor.yaml
@@ -11,9 +10,9 @@ resources:
 configMapGenerator:
   - name: rabbitmq-conexao
     literals:
-      - RabbitMq__Host=rabbitmq
+      - RabbitMq__Host=rabbitmq.rabbitmq.svc.cluster.local
       - RabbitMq__Port=5672
-      - RabbitMq__VHost=/
+      - RabbitMq__VHost=fiap-fase4
 images:
   - name: fiap-fase4-produtor
     newTag: k8s

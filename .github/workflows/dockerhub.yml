@@ -8,6 +8,7 @@ on:
       - .dockerignore
       - Dockerfile
       - compose.yaml
+      - compose.local.yaml
       - global.json
       - src/**
       - scripts/promover-dockerhub.py
@@ -22,6 +23,7 @@ on:
       - .dockerignore
       - Dockerfile
       - compose.yaml
+      - compose.local.yaml
       - global.json
       - src/**
       - scripts/promover-dockerhub.py
@@ -40,6 +42,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
+      COMPOSE_FILE: compose.yaml:compose.local.yaml
       COMPOSE_PROJECT_NAME: fiap-fase4-ci
       COMPOSE_DISABLE_ENV_FILE: "1"
       RABBITMQ_DEFAULT_USER: fiap
