@@ -256,22 +256,25 @@ Para acompanhar os workloads no Rider ou no VS Code, selecione o contexto `docke
 
 ### Acessar o frontend por HTTPS
 
-Abra <https://fiap-fase-4.local.br>. A aplicação do Argo CD configura o Service `frontend` com NodePort `30084`. O [Local Proxy](https://github.com/robertishimurasousa/local-proxy) termina o TLS com o certificado `*.local.br` e encaminha as requisições pela rede Docker `kind` para `desktop-control-plane:30084`. As APIs continuam internas ao cluster.
+Abra <https://fiap-fase-4.local.br>. O [Local Proxy](https://github.com/robertishimurasousa/local-proxy) termina o TLS e encaminha o tráfego para o Traefik compartilhado em `desktop-control-plane:30080`. Siga o [guia do Gateway](https://github.com/robertishimurasousa/local-infra/tree/main/gateway) e aplique o arquivo `gateway/fiap-fase4.yaml` a partir da raiz de `local-infra`. A rota aponta apenas para o Service `frontend` na porta 8080. O frontend chama o produtor e o consumidor pela rede interna do cluster.
 
 No Mac, associe `fiap-fase-4.local.br` a `127.0.0.1` em `/etc/hosts`. Ative as rotas Kubernetes do Local Proxy e confira a publicação.
 
 ```sh
 kubectl --context docker-desktop -n fiap-fase4 get svc frontend
+kubectl --context docker-desktop -n fiap-fase4 describe httproute frontend
 curl -fsS -D - https://fiap-fase-4.local.br/health
 ```
 
+Confirme que o Service é `ClusterIP` e que a HTTPRoute apresenta `Accepted=True` e `ResolvedRefs=True`. O navegador usa `/api/solicitacoes` e `/api/resultados/{id}` no frontend. Os Services do produtor e do consumidor ficam restritos à rede do cluster.
+
 ### Acessar o painel do RabbitMQ por HTTPS
 
-O Local Proxy publica o [painel do cluster](https://rabbitmq.local.br) diretamente pelo NodePort 31672. Selecione o vhost `fiap-fase4`. Sem o proxy, use o [encaminhamento na porta 15674](#acessar-a-tela-e-o-painel).
+O Local Proxy publica o [painel do cluster](https://rabbitmq.local.br) pelo mesmo Gateway. Selecione o vhost `fiap-fase4`. Sem o proxy, use o [encaminhamento na porta 15674](#acessar-a-tela-e-o-painel).
 
 ### Acessar o Argo CD local por HTTPS
 
-O [painel do Argo CD](https://argocd.local.br/applications/argocd/fiap-fase4) usa a rota do Local Proxy para o Ingress em `desktop-control-plane:18087`. Com o Argo CD instalado e a rota ativa, confira a conexão com `curl -fsS https://argocd.local.br/api/version`.
+O [painel do Argo CD](https://argocd.local.br/applications/argocd/fiap-fase4) usa a HTTPRoute `argocd` do Gateway compartilhado em `desktop-control-plane:30080`. Com o Argo CD instalado e a rota ativa, confira a conexão com `curl -fsS https://argocd.local.br/api/version`.
 
 ### Atualizar o Kubernetes pelo Argo CD
 
@@ -326,7 +329,7 @@ Cada pod deve estar pronto e ter um init container `nri-dotnet--<serviço>` term
 
 #### Validar as transações
 
-1. Abra o [frontend por Ingress](#acessar-o-frontend-por-ingress) ou [via port-forward](#acessar-a-tela-e-o-painel). Envie as notas fictícias **6** e **8**. Confirme a média **7** e a situação **Aprovado**. Guarde o ID retornado.
+1. Abra o [frontend por HTTPS](#acessar-o-frontend-por-https) ou [via port-forward](#acessar-a-tela-e-o-painel). Envie as notas fictícias **6** e **8**. Confirme a média **7** e a situação **Aprovado**. Guarde o ID retornado.
 2. Na mesma conta usada para instalar o operador, abra **APM & Services → Transactions** para `produtor`, `consumidor` e `frontend`. Aguarde alguns minutos para a ingestão e use uma janela que inclua o horário do teste.
 3. No **Query Builder**, execute a consulta abaixo para localizar os eventos dos três serviços. Compare o ID nas rotas de consulta do frontend e do consumidor com o ID retornado no envio.
 

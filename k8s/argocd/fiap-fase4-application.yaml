@@ -11,20 +11,6 @@ spec:
     path: k8s-dockerhub
     kustomize:
       patches:
-        # O Local Proxy acessa apenas o frontend via rede kind do Docker Desktop.
-        - target:
-            kind: Service
-            name: frontend
-          patch: |-
-            apiVersion: v1
-            kind: Service
-            metadata:
-              name: frontend
-            spec:
-              type: NodePort
-              ports:
-                - port: 8080
-                  nodePort: 30084
         # Compatibilidade com revisões anteriores à migração do RabbitMQ.
         - target:
             kind: StatefulSet
