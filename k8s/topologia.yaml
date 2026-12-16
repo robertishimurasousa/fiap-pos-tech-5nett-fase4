@@ -23,4 +23,4 @@ spec:
                 name: rabbitmq-credenciais
           env:
             - name: RabbitMq__ConnectionName
-              value: fiap-topologia
+              value: fiap-topologia-k8s

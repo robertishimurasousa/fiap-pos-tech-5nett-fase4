@@ -1,5 +1,4 @@
 x-rabbitmq-aplicacao: &rabbitmq-aplicacao
-  Mensageria__Fila: processar-resultados
   RabbitMq__Host: rabbitmq
   RabbitMq__Port: "5672"
   RabbitMq__VHost: "/"

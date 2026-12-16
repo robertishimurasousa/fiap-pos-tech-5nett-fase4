@@ -57,7 +57,7 @@ spec:
                 name: rabbitmq-credenciais
           env:
             - name: RabbitMq__ConnectionName
-              value: fiap-consumidor
+              value: fiap-consumidor-k8s
             - name: Resultados__Banco
               value: /dados/resultados.sqlite3
           readinessProbe:

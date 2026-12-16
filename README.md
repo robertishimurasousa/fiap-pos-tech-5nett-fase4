@@ -95,9 +95,17 @@ O Kubernetes, o Dev Container e o Compose usam o vhost `fiap-fase4` no RabbitMQ 
 
 | Ambiente | AMQP | Fila |
 | --- | --- | --- |
-| Kubernetes | `rabbitmq.rabbitmq.svc.cluster.local:5672` | `processar-resultados` |
+| Kubernetes | `rabbitmq.rabbitmq.svc.cluster.local:5672` | `processar-resultados-k8s` |
 | Dev Container | `host.docker.internal:5672` | `processar-resultados-dev` |
 | Docker Compose | `host.docker.internal:5672` | `processar-resultados-compose` |
+
+Na aba **Connections** do RabbitMQ, o sufixo identifica o ambiente. A conexão de topologia dura apenas enquanto a aplicação declara a fila.
+
+| Ambiente | Produtor | Consumidor | Topologia |
+| --- | --- | --- | --- |
+| Kubernetes | `fiap-produtor-k8s` | `fiap-consumidor-k8s` | `fiap-topologia-k8s` |
+| Dev Container | `fiap-produtor-dev` | `fiap-consumidor-dev` | `fiap-topologia-dev` |
+| Docker Compose | `fiap-produtor-compose` | `fiap-consumidor-compose` | `fiap-topologia-compose` |
 
 No host, com o contexto `docker-desktop`, o pod `rabbitmq-server-0` pronto e acesso via `kubectl exec`, execute uma vez na raiz do projeto. São necessários Bash, Python 3 e OpenSSL.
 
@@ -158,7 +166,7 @@ O endpoint `/health` verifica o processo HTTP. Nas APIs, `/ready` também verifi
 
 ### Compose com broker local
 
-Para avaliação sem Kubernetes e para os testes de falha, abra outro terminal e execute os comandos abaixo. O [arquivo adicional](compose.local.yaml) inicia um RabbitMQ isolado, usa a fila `processar-resultados` no vhost `/` e guarda os dados em `dados-rabbitmq`. O script cria o `.env` somente se ele não existir. Confira as variáveis em [`.env.example`](.env.example).
+Para avaliação sem Kubernetes e para os testes de falha, abra outro terminal e execute os comandos abaixo. O [arquivo adicional](compose.local.yaml) inicia um RabbitMQ isolado, usa a fila `processar-resultados-compose` no vhost `/` e guarda os dados em `dados-rabbitmq`. O script cria o `.env` somente se ele não existir. Confira as variáveis em [`.env.example`](.env.example).
 
 ```sh
 sh scripts/preparar-compose-local.sh

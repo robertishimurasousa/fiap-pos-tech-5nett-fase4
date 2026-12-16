@@ -41,7 +41,7 @@ spec:
                 name: rabbitmq-credenciais
           env:
             - name: RabbitMq__ConnectionName
-              value: fiap-produtor
+              value: fiap-produtor-k8s
           readinessProbe:
             httpGet:
               path: /ready

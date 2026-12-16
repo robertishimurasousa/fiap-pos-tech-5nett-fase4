@@ -10,6 +10,7 @@ resources:
 configMapGenerator:
   - name: rabbitmq-conexao
     literals:
+      - Mensageria__Fila=processar-resultados-k8s
       - RabbitMq__Host=rabbitmq.rabbitmq.svc.cluster.local
       - RabbitMq__Port=5672
       - RabbitMq__VHost=fiap-fase4

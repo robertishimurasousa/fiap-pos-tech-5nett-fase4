@@ -8,6 +8,9 @@ from urllib.request import Request, urlopen
 from uuid import UUID, uuid4
 
 
+FILA = "processar-resultados-compose"
+
+
 def compose(*arguments):
     return subprocess.check_output(["docker", "compose", *arguments], text=True).strip()
 
@@ -38,7 +41,7 @@ def consultar_painel(rota, endereco, autorizacao):
 
 
 def aguardar_conexoes(painel, autorizacao):
-    esperadas = {"fiap-produtor", "fiap-consumidor"}
+    esperadas = {"fiap-produtor-compose", "fiap-consumidor-compose"}
     limite = time.monotonic() + 15
     while time.monotonic() < limite:
         conexoes = consultar_painel("connections", painel, autorizacao)
@@ -60,9 +63,9 @@ def configurar_painel():
 
 def verificar_topologia():
     painel, autorizacao = configurar_painel()
-    fila = consultar_painel("queues/%2F/processar-resultados", painel, autorizacao)
+    fila = consultar_painel(f"queues/%2F/{FILA}", painel, autorizacao)
     if not fila["durable"] or fila["auto_delete"]:
-        raise SystemExit("A fila processar-resultados deve ser durável e permanecer após a desconexão.")
+        raise SystemExit(f"A fila {FILA} deve ser durável e permanecer após a desconexão.")
     aguardar_conexoes(painel, autorizacao)
 
 
@@ -86,7 +89,7 @@ def confirmar_status(acao, atual, esperado):
 
 def ler_mensagens(painel, autorizacao, limite):
     status, mensagens = requisitar_json(
-        f"http://{painel}/api/queues/%2F/processar-resultados/get",
+        f"http://{painel}/api/queues/%2F/{FILA}/get",
         {"count": limite, "ackmode": "ack_requeue_true", "encoding": "auto"},
         {"Authorization": autorizacao},
     )
@@ -178,7 +181,7 @@ def aguardar_resultado(endereco, identificador, media, situacao):
 
 def publicar_reentrega(painel, autorizacao, entrega, payload):
     status, resposta = requisitar_json(
-        f"http://{painel}/api/exchanges/%2F/processar-resultados/publish",
+        f"http://{painel}/api/exchanges/%2F/{FILA}/publish",
         {"properties": entrega["properties"], "routing_key": "", "payload": payload, "payload_encoding": "string"},
         {"Authorization": autorizacao},
     )
@@ -194,7 +197,7 @@ def aguardar_reentregas(identificador):
         if linhas.count(identificador) >= 3:
             filas = compose("exec", "-T", "rabbitmq", "rabbitmqctl", "-q", "list_queues",
                             "name", "messages_ready", "messages_unacknowledged")
-            if any(linha.split() == ["processar-resultados", "0", "0"] for linha in filas.splitlines()):
+            if any(linha.split() == [FILA, "0", "0"] for linha in filas.splitlines()):
                 return
         time.sleep(1)
     raise SystemExit(f"O consumo e as duas reentregas de {identificador} não foram confirmados.")

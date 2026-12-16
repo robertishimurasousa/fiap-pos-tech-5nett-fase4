@@ -15,7 +15,7 @@ services:
     env_file: .env.rabbitmq
     environment:
       Mensageria__Fila: processar-resultados-compose
-      RabbitMq__ConnectionName: fiap-produtor
+      RabbitMq__ConnectionName: fiap-produtor-compose
       Documentacao__Habilitada: "${FASE4_DOCUMENTACAO_APIS:-true}"
       Mensageria__PrazoEnvioSegundos: "${FASE4_PRAZO_ENVIO_SEGUNDOS:-5}"
     ports:
@@ -27,7 +27,7 @@ services:
     env_file: .env.rabbitmq
     environment:
       Mensageria__Fila: processar-resultados-compose
-      RabbitMq__ConnectionName: fiap-consumidor
+      RabbitMq__ConnectionName: fiap-consumidor-compose
       Documentacao__Habilitada: "${FASE4_DOCUMENTACAO_APIS:-true}"
       Resultados__Banco: /dados/resultados.sqlite3
     ports:
@@ -44,7 +44,7 @@ services:
     env_file: .env.rabbitmq
     environment:
       Mensageria__Fila: processar-resultados-compose
-      RabbitMq__ConnectionName: fiap-topologia
+      RabbitMq__ConnectionName: fiap-topologia-compose
 
   frontend:
     build:
