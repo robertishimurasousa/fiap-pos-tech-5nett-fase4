@@ -33,6 +33,6 @@ iniciar() {
 }
 
 iniciar Consumidor.Api 5082 --RabbitMq:ConnectionName=fiap-consumidor-dev
-iniciar Produtor.Api 5081 --RabbitMq:ConnectionName=fiap-produtor-dev
+iniciar Produtor.Api 5081 --RabbitMq:ConnectionName=fiap-produtor-dev --Mensageria:Ambiente=dev
 iniciar Frontend 5080
 wait -n

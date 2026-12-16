@@ -15,6 +15,7 @@ services:
     env_file: .env.rabbitmq
     environment:
       Mensageria__Fila: processar-resultados-compose
+      Mensageria__Ambiente: compose
       RabbitMq__ConnectionName: fiap-produtor-compose
       Documentacao__Habilitada: "${FASE4_DOCUMENTACAO_APIS:-true}"
       Mensageria__PrazoEnvioSegundos: "${FASE4_PRAZO_ENVIO_SEGUNDOS:-5}"

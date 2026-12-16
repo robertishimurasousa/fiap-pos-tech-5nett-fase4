@@ -1,6 +1,7 @@
 import argparse
 import base64
 import json
+import re
 import subprocess
 import time
 from urllib.error import HTTPError, URLError
@@ -67,6 +68,10 @@ def verificar_topologia():
     if not fila["durable"] or fila["auto_delete"]:
         raise SystemExit(f"A fila {FILA} deve ser durável e permanecer após a desconexão.")
     aguardar_conexoes(painel, autorizacao)
+    filas = consultar_painel("queues/%2F", painel, autorizacao)
+    internas = [f for f in filas if re.fullmatch(r"fiap-produtor-bus-compose-[0-9a-f]{8}", f["name"])]
+    if len(internas) != 1 or not internas[0]["exclusive"] or internas[0]["durable"]:
+        raise SystemExit("O produtor deve ter uma fila interna exclusiva, temporária e identificada pelo ambiente.")
 
 
 def requisitar_json(url, dados=None, cabecalhos=None, timeout=12):

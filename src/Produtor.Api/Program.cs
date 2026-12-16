@@ -43,7 +43,17 @@ builder.Services.AddOptions<OpcoesEnvio>()
 // Inicia o barramento com a aplicação para que a prontidão reflita a conexão assim que possível.
 builder.Services.AddMassTransit(mensageria =>
 {
-    mensageria.UsingRabbitMq((_, rabbitMq) => rabbitMq.AutoStart = true);
+    mensageria.UsingRabbitMq((_, rabbitMq) =>
+    {
+        rabbitMq.AutoStart = true;
+        var ambiente = builder.Configuration["Mensageria:Ambiente"];
+        if (!string.IsNullOrWhiteSpace(ambiente))
+        {
+            // A fila exclusiva pertence a uma instância, inclusive durante um rollout.
+            var instancia = Guid.NewGuid().ToString("N")[..8];
+            rabbitMq.OverrideDefaultBusEndpointQueueName($"fiap-produtor-bus-{ambiente}-{instancia}");
+        }
+    });
 });
 
 var app = builder.Build();

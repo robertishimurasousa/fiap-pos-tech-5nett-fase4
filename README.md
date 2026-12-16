@@ -107,6 +107,8 @@ Na aba **Connections** do RabbitMQ, o sufixo identifica o ambiente. A conexão d
 | Dev Container | `fiap-produtor-dev` | `fiap-consumidor-dev` | `fiap-topologia-dev` |
 | Docker Compose | `fiap-produtor-compose` | `fiap-consumidor-compose` | `fiap-topologia-compose` |
 
+Na aba **Queues and Streams**, cada instância do produtor abre uma fila interna exclusiva do MassTransit chamada `fiap-produtor-bus-{ambiente}-{id}`. O valor de `Mensageria:Ambiente` é `k8s`, `compose` ou `dev`. O ID tem oito caracteres hexadecimais e muda a cada início do processo. Durante uma atualização, duas filas como `fiap-produtor-bus-k8s-a8f32c91` e `fiap-produtor-bus-k8s-61bace30` podem coexistir. A fila interna desaparece quando a conexão termina. As solicitações continuam na fila durável `processar-resultados-{ambiente}`.
+
 No host, com o contexto `docker-desktop`, o pod `rabbitmq-server-0` pronto e acesso via `kubectl exec`, execute uma vez na raiz do projeto. São necessários Bash, Python 3 e OpenSSL.
 
 ```sh

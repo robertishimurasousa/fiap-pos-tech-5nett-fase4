@@ -40,6 +40,8 @@ spec:
             - secretRef:
                 name: rabbitmq-credenciais
           env:
+            - name: Mensageria__Ambiente
+              value: k8s
             - name: RabbitMq__ConnectionName
               value: fiap-produtor-k8s
           readinessProbe:
