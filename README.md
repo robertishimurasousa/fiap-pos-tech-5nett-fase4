@@ -291,6 +291,38 @@ Com o Auto Sync ativado, um novo commit com as três tags aciona a sincronizaç�
 
 O commit automático da Action usa o `GITHUB_TOKEN` com acesso de escrita apenas no job de promoção. A branch `main` precisa permitir esse push. O uso desse token evita que o commit de promoção dispare outra publicação. Confira no painel do Argo CD se a aplicação chega a **Synced** e **Healthy** e valide o resultado no [frontend](https://fiap-fase-4.local.br).
 
+### Acompanhar uma solicitação no Grafana Tempo
+
+O overlay `k8s-dockerhub` habilita o OpenTelemetry nas três aplicações e envia traces por OTLP/gRPC ao serviço `tempo.monitoring.svc.cluster.local:4317`. Aplique a [configuração do Tempo e do Gateway](https://github.com/robertishimurasousa/local-infra#distributed-tracing) no cluster local. O Job de topologia não envia traces. No Compose e no Dev Container a exportação fica desativada por padrão.
+
+1. Envie uma solicitação em [FIAP Fase 4](https://fiap-fase-4.local.br). Na aba Rede do navegador, copie o cabeçalho de resposta `X-Trace-Id` do POST para `/api/solicitacoes`.
+2. Abra [Grafana Explore](https://grafana.local.br/explore), selecione **Tempo** e pesquise o trace pelo identificador. A exportação em lote pode levar alguns segundos.
+3. Acompanhe o Gateway, o frontend, a API produtora, as etapas `send`, `receive` e `process` do MassTransit e a gravação `INSERT resultados` no SQLite. O intervalo entre envio e recebimento inclui a espera na fila e o transporte.
+
+Para listar os envios recentes, use TraceQL no Explore.
+
+```traceql
+{ resource.service.name = "fiap-frontend" && name = "POST /api/solicitacoes" }
+```
+
+O produtor e o consumidor registram o ID de negócio em `fiap.solicitacao.id`. Para pesquisar usando o UUID retornado no aceite, substitua o valor abaixo.
+
+```traceql
+{ span.fiap.solicitacao.id = "UUID-DA-SOLICITACAO" }
+```
+
+O contexto atravessa o RabbitMQ nos cabeçalhos da mensagem. Os spans de mensageria são gerados pelas aplicações. Cada consulta posterior do navegador ao resultado inicia outro trace HTTP.
+
+Para validar o fluxo completo no Mac, execute o encaminhamento em um terminal e o teste em outro. O teste cria uma solicitação com notas 7 e 9, verifica a cadeia de spans e confirma a média 8.
+
+```sh
+kubectl --context docker-desktop -n monitoring port-forward svc/tempo 13200:3200
+```
+
+```sh
+python3 -B tests/smoke-traces.py
+```
+
 ### Monitorar os serviços .NET no New Relic
 
 A instrumentação APM é opcional e aplicada separadamente no cluster local. O [manifesto](k8s/newrelic/instrumentation.yaml) cria um recurso `Instrumentation` no namespace `newrelic`. O operador seleciona os novos pods do namespace `fiap-fase4` com os labels `app=produtor`, `app=consumidor` ou `app=frontend` e usa esses valores como nomes das aplicações no APM.
