@@ -289,17 +289,16 @@ O [painel do Argo CD](https://argocd.local.br/applications/argocd/fiap-fase4) us
 
 ### Atualizar o Kubernetes pelo Argo CD
 
-O [projeto `fiap`](k8s/argocd/fiap-project.yaml) permite este repositório e o destino `fiap-fase4` no cluster local. No Argo CD, filtre por projeto ou pelas labels `environment=local` e `component=application`.
+Na infraestrutura compartilhada, o catálogo privado `local-apps` gera o projeto `fiap` e o ApplicationSet que cadastra a aplicação `fiap-fase4`. O Argo CD acompanha a branch `main` deste repositório no caminho `k8s-dockerhub`. Os recursos da aplicação permanecem neste repositório. Conclua o [preparo do overlay](#implantar-com-as-imagens-do-docker-hub) antes da primeira sincronização.
 
-O [manifesto da aplicação `fiap-fase4`](k8s/argocd/fiap-fase4-application.yaml) configura o Argo CD para acompanhar a `main`, usar o caminho `k8s-dockerhub` e implantar no namespace `fiap-fase4` do próprio cluster. Aplique-o após instalar o Argo CD e concluir o [preparo do overlay](#implantar-com-as-imagens-do-docker-hub).
+Para verificar o cadastro e a saúde da aplicação, execute os comandos abaixo. O filtro `managed-by=applicationset` identifica as aplicações do catálogo.
 
 ```sh
-kubectl --context docker-desktop apply -f k8s/argocd/fiap-project.yaml
-kubectl --context docker-desktop apply -f k8s/argocd/fiap-fase4-application.yaml
-kubectl --context docker-desktop -n argocd get application fiap-fase4
+kubectl --context docker-desktop -n argocd get applicationset local-apps
+kubectl --context docker-desktop -n argocd get application fiap-fase4 --show-labels
 ```
 
-O manifesto aplica patches do Kustomize para expor o frontend e usar o RabbitMQ compartilhado, inclusive nas revisões que ainda declaram um broker próprio. Ao alterar o manifesto da aplicação, reaplique-o com o comando acima. A sincronização automática acompanha o conteúdo de `k8s-dockerhub` e sua base.
+Para ambientes sem acesso ao catálogo, use a [instalação manual com Kustomize](#implantar-com-as-imagens-do-docker-hub). Evite gerenciar a mesma aplicação pelo catálogo e por um cadastro manual ao mesmo tempo.
 
 Com o Auto Sync ativado, um novo commit com as três tags aciona a sincronização. A opção `ApplyOutOfSyncOnly` limita a aplicação aos recursos que mudaram.
 
