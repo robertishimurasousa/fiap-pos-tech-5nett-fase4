@@ -219,15 +219,26 @@ Para reconstruir uma imagem, use a nova tag no comando de build e em `k8s/kustom
 
 ### Implantar com as imagens do Docker Hub
 
-O [overlay `k8s-dockerhub`](k8s-dockerhub/kustomization.yaml) usa as três tags de uma mesma revisão publicada pela Action. O Job `topologia` usa a imagem do consumidor. A Action atualiza as três tags juntas na `main` depois de publicar todas as imagens no Docker Hub.
+O [overlay `k8s-dockerhub`](k8s-dockerhub/kustomization.yaml) acompanha as três imagens publicadas pela Action. Ele usa os operadores de mensageria, Gateway e monitoramento da infraestrutura local. A base `k8s/` e o Compose continuam com o provisionamento por Job ou serviço para ambientes sem esses operadores.
 
-Na primeira implantação, execute `bash scripts/preparar-rabbitmq.sh`. Use o Secret existente nas implantações seguintes.
+Antes da primeira sincronização, prepare o namespace e as credenciais no Mac. Os comandos abaixo pressupõem o checkout de `local-infra` ao lado deste projeto e um administrador da infraestrutura local.
 
-Na aplicação manual, recrie o Job ao trocar as imagens locais pelas do Docker Hub ou ao atualizar a imagem do consumidor. Execute `kubectl --context docker-desktop -n fiap-fase4 delete job topologia --ignore-not-found` antes de aplicar o overlay.
+```sh
+bash scripts/preparar-rabbitmq.sh --operator
+../local-infra/scripts/rabbitmq-namespace.sh grant fiap-fase4
+```
+
+O script reutiliza o Secret `rabbitmq-credenciais` das aplicações e prepara `rabbitmq-topology` com as chaves esperadas pelo operador. Em um ambiente novo, gera uma senha local. Se já existe o usuário no broker sem o Secret, restaure a credencial original antes de prosseguir. Para restaurar um backup SOPS com a chave age já instalada no cluster, crie o namespace, aplique o SopsSecret privado com `kubectl --context docker-desktop apply -f` seguido do caminho do backup e aguarde o Secret. Repita o script após rotações. Mantenha backups e senhas fora do repositório. A autorização do namespace deve ser refeita se o recurso RabbitmqCluster for recriado.
+
+A [topologia](k8s-dockerhub/rabbitmq.yaml) mantém o vhost e o usuário `fiap-fase4`, a fila classic durável `processar-resultados-k8s`, o exchange fanout e o binding com chave vazia. O MassTransit ainda declara recursos transitórios e precisa de permissão para configurar o próprio vhost. A fila e o vhost têm retenção. Proteja o PVC `dados-resultados` e faça backup do SQLite antes de remover a aplicação. Não exclua o namespace para atualizar a topologia.
+
+Use o Argo CD ou, para uma instalação manual, execute os comandos abaixo.
 
 ```sh
 kubectl --context docker-desktop apply -k k8s-dockerhub
-kubectl --context docker-desktop -n fiap-fase4 wait --for=condition=complete job/topologia --timeout=300s
+kubectl --context docker-desktop -n fiap-fase4 wait --for=condition=Ready --timeout=180s \
+  vhost.rabbitmq.com/fiap-fase4 user.rabbitmq.com/fiap-fase4 permission.rabbitmq.com/fiap-fase4 \
+  queue.rabbitmq.com/processar-resultados-k8s exchange.rabbitmq.com/processar-resultados-k8s binding.rabbitmq.com/processar-resultados-k8s
 kubectl --context docker-desktop -n fiap-fase4 rollout status deployment --timeout=120s
 ```
 
@@ -256,9 +267,9 @@ Para acompanhar os workloads no Rider ou no VS Code, selecione o contexto `docke
 
 ### Acessar o frontend por HTTPS
 
-Abra <https://fiap-fase-4.local.br>. O [Local Proxy](https://github.com/robertishimurasousa/local-proxy) termina o TLS e encaminha o tráfego para o Traefik compartilhado em `desktop-control-plane:30080`. Siga o [guia do Gateway](https://github.com/robertishimurasousa/local-infra/tree/main/gateway) e aplique o arquivo `gateway/fiap-fase4.yaml` a partir da raiz de `local-infra`. A rota aponta apenas para o Service `frontend` na porta 8080. O frontend chama o produtor e o consumidor pela rede interna do cluster.
+Abra <https://fiap-fase-4.local.br>. O [Local Proxy](https://github.com/robertishimurasousa/local-proxy) termina o TLS e encaminha o tráfego para o Traefik compartilhado em `desktop-control-plane:30080`. O overlay publica a [HTTPRoute e a permissão do Gateway](k8s-dockerhub/gateway.yaml) no namespace da aplicação, usando o listener compartilhado `web`. A rota aponta apenas para o Service `frontend` na porta 8080. O frontend chama o produtor e o consumidor pela rede interna do cluster.
 
-No Mac, associe `fiap-fase-4.local.br` a `127.0.0.1` em `/etc/hosts`. Ative as rotas Kubernetes do Local Proxy e confira a publicação.
+No Mac, use o DNS local para `*.local.br` ou associe o domínio a `127.0.0.1` em `/etc/hosts`. Ative as rotas Kubernetes do Local Proxy e confira a publicação.
 
 ```sh
 kubectl --context docker-desktop -n fiap-fase4 get svc frontend
@@ -280,7 +291,7 @@ O [painel do Argo CD](https://argocd.local.br/applications/argocd/fiap-fase4) us
 
 O [projeto `fiap`](k8s/argocd/fiap-project.yaml) permite este repositório e o destino `fiap-fase4` no cluster local. No Argo CD, filtre por projeto ou pelas labels `environment=local` e `component=application`.
 
-O [manifesto da aplicação `fiap-fase4`](k8s/argocd/fiap-fase4-application.yaml) configura o Argo CD para acompanhar a `main`, usar o caminho `k8s-dockerhub` e implantar no namespace `fiap-fase4` do próprio cluster. Aplique-o após instalar o Argo CD e preparar o Secret `rabbitmq-credenciais`.
+O [manifesto da aplicação `fiap-fase4`](k8s/argocd/fiap-fase4-application.yaml) configura o Argo CD para acompanhar a `main`, usar o caminho `k8s-dockerhub` e implantar no namespace `fiap-fase4` do próprio cluster. Aplique-o após instalar o Argo CD e concluir o [preparo do overlay](#implantar-com-as-imagens-do-docker-hub).
 
 ```sh
 kubectl --context docker-desktop apply -f k8s/argocd/fiap-project.yaml
@@ -290,13 +301,17 @@ kubectl --context docker-desktop -n argocd get application fiap-fase4
 
 O manifesto aplica patches do Kustomize para expor o frontend e usar o RabbitMQ compartilhado, inclusive nas revisões que ainda declaram um broker próprio. Ao alterar o manifesto da aplicação, reaplique-o com o comando acima. A sincronização automática acompanha o conteúdo de `k8s-dockerhub` e sua base.
 
-Com o Auto Sync ativado, um novo commit com as três tags aciona a sincronização. A opção `ApplyOutOfSyncOnly` limita a aplicação aos recursos que mudaram. Quando muda a imagem do consumidor, o Argo CD recria o Job `topologia` para aplicar o novo template. O Job é o único recurso marcado para recriação forçada.
+Com o Auto Sync ativado, um novo commit com as três tags aciona a sincronização. A opção `ApplyOutOfSyncOnly` limita a aplicação aos recursos que mudaram.
 
 O commit automático da Action usa o `GITHUB_TOKEN` com acesso de escrita apenas no job de promoção. A branch `main` precisa permitir esse push. O uso desse token evita que o commit de promoção dispare outra publicação. Confira no painel do Argo CD se a aplicação chega a **Synced** e **Healthy** e valide o resultado no [frontend](https://fiap-fase-4.local.br).
 
+### Painel e alertas da aplicação
+
+O overlay publica o [dashboard](k8s-dockerhub/monitoring/fiap-solicitacoes.json) e as [regras do Prometheus](k8s-dockerhub/monitoring/alerts.yaml) no namespace da aplicação. Abra [FIAP / Fluxo de solicitações](https://grafana.local.br/d/fiap-solicitacoes/) para consultar o Tempo. O retorno HTTP 202 registra a aceitação. O processamento assíncrono pode terminar em outra janela de tempo. As etapas se sobrepõem e o tempo total considera os traces concluídos pelo consumidor. Selecione um trace para investigar falhas. O grupo `fiap-fase4.health` acompanha indisponibilidade e reinícios.
+
 ### Acompanhar uma solicitação no Grafana Tempo
 
-O overlay `k8s-dockerhub` habilita o OpenTelemetry nas três aplicações e envia traces por OTLP/gRPC ao serviço `tempo.monitoring.svc.cluster.local:4317`. Aplique a [configuração do Tempo e do Gateway](https://github.com/robertishimurasousa/local-infra#distributed-tracing) no cluster local. O Job de topologia não envia traces. No Compose e no Dev Container a exportação fica desativada por padrão.
+O overlay `k8s-dockerhub` habilita o OpenTelemetry nas três aplicações e envia traces por OTLP/gRPC ao serviço `tempo.monitoring.svc.cluster.local:4317`. Aplique a [configuração do Tempo e do Gateway](https://github.com/robertishimurasousa/local-infra#distributed-tracing) no cluster local. No Compose e no Dev Container a exportação fica desativada por padrão.
 
 1. Envie uma solicitação em [FIAP Fase 4](https://fiap-fase-4.local.br). Na aba Rede do navegador, copie o cabeçalho de resposta `X-Trace-Id` do POST para `/api/solicitacoes`.
 2. Abra [Grafana Explore](https://grafana.local.br/explore), selecione **Tempo** e pesquise o trace pelo identificador. A exportação em lote pode levar alguns segundos.

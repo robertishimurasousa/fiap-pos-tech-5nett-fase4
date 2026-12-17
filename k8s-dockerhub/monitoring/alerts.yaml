@@ -1,0 +1,35 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: app-health
+  namespace: fiap-fase4
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: fiap-fase4.health
+      rules:
+        - alert: AppDeploymentUnavailable
+          expr: |
+            (kube_deployment_status_replicas_available{namespace="fiap-fase4"} == 0)
+            and on (namespace, deployment)
+            (kube_deployment_spec_replicas{namespace="fiap-fase4"} > 0)
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'No available replicas for {{ $labels.namespace }}/{{ $labels.deployment }}'
+            description: 'Check the Deployment rollout, pod events and readiness probes.'
+            dashboard_url: https://grafana.local.br/d/fiap-solicitacoes/
+        - alert: AppContainerRestarting
+          expr: |
+            sum by (namespace, pod, container) (
+              increase(kube_pod_container_status_restarts_total{namespace="fiap-fase4"}[10m])
+            ) >= 3
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Repeated restarts for {{ $labels.namespace }}/{{ $labels.pod }}'
+            description: 'Check previous logs and termination reason for {{ $labels.container }}.'
+            dashboard_url: https://grafana.local.br/d/fiap-solicitacoes/
