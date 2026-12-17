@@ -7,8 +7,12 @@ cluster() { kubectl --context docker-desktop "$@"; }
 broker() { cluster -n rabbitmq exec rabbitmq-server-0 -c rabbitmq -- rabbitmqctl -q "$@"; }
 secret() { cluster -n fiap-fase4 get secret rabbitmq-credenciais "$@"; }
 
+modo=${1:-manual}
+[[ "$modo" == manual || "$modo" == --operator ]] || { echo "Uso: $0 [--operator]" >&2; exit 2; }
 usuarios=$(broker list_users)
-cluster apply -f k8s/namespace.yaml
+if [[ -z $(cluster get namespace fiap-fase4 --ignore-not-found -o name) ]]; then
+    cluster create -f k8s/namespace.yaml
+fi
 existente=$(secret --ignore-not-found -o name)
 if [[ -z "$existente" ]]; then
     if grep -Eq '^fiap-fase4[[:space:]]' <<< "$usuarios"; then
@@ -26,6 +30,21 @@ if [[ "$usuario" != fiap-fase4 || ! "$senha" =~ ^[a-f0-9]{48}$ ]]; then
     exit 1
 fi
 
+if [[ "$modo" == --operator ]]; then
+    # O operador usa chaves diferentes das opções .NET. Nunca passe a senha como argumento.
+    secret -o json | python3 -c '
+import json, sys
+data = json.load(sys.stdin)["data"]
+json.dump({
+    "apiVersion": "v1", "kind": "Secret",
+    "metadata": {"name": "rabbitmq-topology", "namespace": "fiap-fase4",
+                 "labels": {"rabbitmq.com/topology-operator": "true"}},
+    "data": {"username": data["RabbitMq__User"], "password": data["RabbitMq__Pass"]}
+}, sys.stdout)' | cluster apply --server-side --field-manager=fiap-bootstrap -f -
+    exit 0
+fi
+
+# O Compose e a base sem o operador ainda podem preparar o broker local.
 vhosts=$(broker list_vhosts name)
 if ! grep -Fxq fiap-fase4 <<< "$vhosts"; then
     broker add_vhost fiap-fase4

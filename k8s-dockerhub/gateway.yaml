@@ -1,0 +1,30 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: local-gateway-routes
+  namespace: fiap-fase4
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: local-gateway-routes
+subjects:
+  - kind: ServiceAccount
+    name: traefik
+    namespace: gateway-system
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: frontend
+  namespace: fiap-fase4
+spec:
+  parentRefs:
+    - name: local
+      namespace: gateway-system
+      sectionName: web
+  hostnames: [fiap-fase-4.local.br]
+  rules:
+    - backendRefs:
+        - name: frontend
+          port: 8080

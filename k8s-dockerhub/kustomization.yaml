@@ -2,8 +2,27 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../k8s
+  - gateway.yaml
+  - rabbitmq.yaml
+  - monitoring/alerts.yaml
+configMapGenerator:
+  - name: fiap-dashboards
+    namespace: fiap-fase4
+    files:
+      - monitoring/fiap-solicitacoes.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
 patches:
-  # As três aplicações têm um contêiner com env. O Job de topologia não exporta traces.
+  - patch: |-
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: fiap-fase4
+        labels:
+          local.br/gateway: enabled
+  # As três aplicações têm um contêiner com env.
   - target:
       kind: Deployment
       name: frontend|produtor|consumidor
@@ -18,16 +37,14 @@ patches:
         value:
           name: OTEL_EXPORTER_OTLP_PROTOCOL
           value: grpc
-  - target:
-      kind: Job
-      name: topologia
-    patch: |-
+  # O operador assume a topologia somente no overlay local do Argo CD.
+  - patch: |-
       apiVersion: batch/v1
       kind: Job
       metadata:
         name: topologia
-        annotations:
-          argocd.argoproj.io/sync-options: Force=true,Replace=true
+        namespace: fiap-fase4
+      $patch: delete
 images:
   - name: fiap-fase4-produtor
     newName: docker.io/robertsousa/fiap-pos-tech-5nett-fase4
