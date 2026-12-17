@@ -3,8 +3,11 @@ kind: Application
 metadata:
   name: fiap-fase4
   namespace: argocd
+  labels:
+    environment: local
+    component: application
 spec:
-  project: default
+  project: fiap
   source:
     repoURL: https://github.com/robertishimurasousa/fiap-pos-tech-5nett-fase4.git
     targetRevision: main
