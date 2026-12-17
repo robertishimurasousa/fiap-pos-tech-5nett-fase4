@@ -31,6 +31,16 @@ if [[ "$usuario" != fiap-fase4 || ! "$senha" =~ ^[a-f0-9]{48}$ ]]; then
 fi
 
 if [[ "$modo" == --operator ]]; then
+    # Vhosts legados foram criados pelo rabbitmqctl e podem não ter acesso para o operador.
+    vhosts=$(broker list_vhosts name)
+    if grep -Fxq fiap-fase4 <<< "$vhosts"; then
+        operador=$(cluster -n rabbitmq get secret rabbitmq-default-user -o jsonpath='{.data.username}' | base64 -d)
+        permissoes=$(broker list_user_permissions "$operador")
+        if ! grep -Eq '^fiap-fase4[[:space:]]' <<< "$permissoes"; then
+            recurso='^processar-resultados-k8s$'
+            broker set_permissions -p fiap-fase4 "$operador" "$recurso" "$recurso" "$recurso"
+        fi
+    fi
     # O operador usa chaves diferentes das opções .NET. Nunca passe a senha como argumento.
     secret -o json | python3 -c '
 import json, sys
