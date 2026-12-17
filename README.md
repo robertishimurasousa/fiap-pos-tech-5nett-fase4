@@ -278,9 +278,12 @@ O [painel do Argo CD](https://argocd.local.br/applications/argocd/fiap-fase4) us
 
 ### Atualizar o Kubernetes pelo Argo CD
 
+O [projeto `fiap`](k8s/argocd/fiap-project.yaml) permite este repositório e o destino `fiap-fase4` no cluster local. No Argo CD, filtre por projeto ou pelas labels `environment=local` e `component=application`.
+
 O [manifesto da aplicação `fiap-fase4`](k8s/argocd/fiap-fase4-application.yaml) configura o Argo CD para acompanhar a `main`, usar o caminho `k8s-dockerhub` e implantar no namespace `fiap-fase4` do próprio cluster. Aplique-o após instalar o Argo CD e preparar o Secret `rabbitmq-credenciais`.
 
 ```sh
+kubectl --context docker-desktop apply -f k8s/argocd/fiap-project.yaml
 kubectl --context docker-desktop apply -f k8s/argocd/fiap-fase4-application.yaml
 kubectl --context docker-desktop -n argocd get application fiap-fase4
 ```
