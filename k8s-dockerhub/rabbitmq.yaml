@@ -98,7 +98,7 @@ spec:
   source: processar-resultados-k8s
   destination: processar-resultados-k8s
   destinationType: queue
-  routingKey: ""
+  # O operador omite a chave vazia do binding fanout.
   rabbitmqClusterReference:
     name: rabbitmq
     namespace: rabbitmq
